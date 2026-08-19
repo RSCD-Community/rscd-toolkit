@@ -1,0 +1,17 @@
+RSCD Toolkit
+Copyright 2026 Macdoofer (To join the RSCD Community as a contributor email
+			     macdoofer@rscd-community.org)
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This tool was written from scratch for the RSCD Community project. It is the
+successor to three editors that shipped with the RSCD v25 source release
+(the RSC Map Editor, the RSCD Sprite Editor, and the RSC Customizer XML
+editor); it reimplements what they did but contains none of their code.
+
+It reads and writes the file formats of rscd-server, whose own NOTICE file
+records the lineage of those formats (RSCDaemon, released without a licence
+by its original authors; see that repository for the full attribution).
+
+RuneScape is a trademark of Jagex Ltd. This project is not affiliated with
+or endorsed by Jagex.

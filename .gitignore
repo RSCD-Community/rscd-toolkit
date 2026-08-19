@@ -1,0 +1,11 @@
+# Build output. build.sh / build.bat create the jar fresh from build/, so
+# neither is an input to anything -- a clone builds both in one command.
+build/
+*.class
+rscd-toolkit.jar
+
+# Tooling debris
+*~
+*.swp
+.DS_Store
+Thumbs.db
