@@ -194,12 +194,21 @@ class ItemIconPanel extends JPanel {
       // path this same mutation seeds the new entry with the old slot's
       // positioning fields without touching the old slot's stored bytes.)
       RscSprite original = data.icon(archiveId);
-      int w = img.getWidth(), h = img.getHeight();
-      int[] rgba = new int[w * h];
-      img.getRGB(0, 0, w, h, rgba, 0, w);
-      original.width = w;
-      original.height = h;
-      original.pixels = SpriteImportNormalizer.normalize(rgba);
+      if (!fitToSlot(original, img)) {
+         JOptionPane.showMessageDialog(this, source.getName() + " has no opaque pixels.",
+            "rscd-toolkit", JOptionPane.ERROR_MESSAGE);
+         return;
+      }
+
+      /* Warned about rather than scaled: resampling somebody's pixels behind
+         their back is a worse outcome than telling them the art is too big. */
+      if (original.width > original.fullWidth || original.height > original.fullHeight) {
+         JOptionPane.showMessageDialog(this,
+            source.getName() + " draws " + original.width + "x" + original.height
+               + " of art, but an item icon has only " + original.fullWidth + "x"
+               + original.fullHeight + " to sit in.\nIt will be clipped. Redraw it smaller.",
+            "rscd-toolkit", JOptionPane.WARNING_MESSAGE);
+      }
 
       if (newSlot) {
          int spriteNumber = data.allocateSpriteNumber();
@@ -222,6 +231,80 @@ class ItemIconPanel extends JPanel {
          onIconChanged.run();
       }
    }
+
+
+   /**
+    * Lay an imported PNG into the slot's canvas.
+    *
+    * A stored icon is its own bounding box plus an offset into a canvas every
+    * item icon shares -- 48 by 32 for all 461 of the real ones. The PNG's own
+    * canvas is therefore not the icon's size, it is just however much
+    * transparent margin the artist's export happened to leave, and two icons
+    * drawn at the same scale can arrive 42x35 and 13x15. So the margin is
+    * measured off and thrown away, and the art is centred on the canvas.
+    *
+    * The offsets in particular must be RECOMPUTED, not inherited. Keeping the
+    * previous occupant's offsets is what made imports land differently from
+    * each other: the numbers positioned art that is no longer there, so each
+    * new icon sat wherever the old one used to, and no two agreed.
+    *
+    * Jagex placed these by eye and centring will not reproduce their exact
+    * numbers -- coins sit at (16,10) where centred would be (11,6). Centring
+    * is chosen because it is predictable: an artist who wants the icon a
+    * little lower moves it in the source art and sees exactly that move,
+    * which is not true when the result depends on what used to be in the slot.
+    */
+   private static boolean fitToSlot(RscSprite slot, BufferedImage img) {
+      int iw = img.getWidth(), ih = img.getHeight();
+      int[] rgba = new int[iw * ih];
+      img.getRGB(0, 0, iw, ih, rgba, 0, iw);
+
+      /* The sprite format has no alpha -- one sentinel colour is the whole of
+         its transparency -- so a pixel is in or out at the same halfway point
+         SpriteImportNormalizer uses. Soft anti-aliased edges do not survive
+         this and never did; art for these wants hard edges. */
+      int minX = iw, minY = ih, maxX = -1, maxY = -1;
+      for (int y = 0; y < ih; y++) {
+         for (int x = 0; x < iw; x++) {
+            if ((rgba[y * iw + x] >>> 24) >= 128) {
+               if (x < minX) minX = x;
+               if (x > maxX) maxX = x;
+               if (y < minY) minY = y;
+               if (y > maxY) maxY = y;
+            }
+         }
+      }
+      if (maxX < 0) {
+         return false;
+      }
+
+      int w = maxX - minX + 1, h = maxY - minY + 1;
+      int[] cropped = new int[w * h];
+      for (int y = 0; y < h; y++) {
+         for (int x = 0; x < w; x++) {
+            cropped[y * w + x] = rgba[(minY + y) * iw + minX + x];
+         }
+      }
+
+      /* A slot with no canvas recorded is not a thing the real archive
+         contains, but a brand new one can reach here before it has been
+         written; fall back to the size every genuine item icon uses. */
+      int fw = slot.fullWidth > 0 ? slot.fullWidth : ICON_CANVAS_W;
+      int fh = slot.fullHeight > 0 ? slot.fullHeight : ICON_CANVAS_H;
+
+      slot.width = w;
+      slot.height = h;
+      slot.fullWidth = fw;
+      slot.fullHeight = fh;
+      slot.xOffset = Math.max(0, (fw - w) / 2);
+      slot.yOffset = Math.max(0, (fh - h) / 2);
+      slot.pixels = SpriteImportNormalizer.normalize(cropped);
+      return true;
+   }
+
+   /** What every one of the 461 real item icons records as its canvas. */
+   private static final int ICON_CANVAS_W = 48;
+   private static final int ICON_CANVAS_H = 32;
 
    /** The client's tint (see maskedThumb): grey pixels take the mask, coloured ones do not. */
    private static RscSprite applyMask(RscSprite sprite, int mask) {
