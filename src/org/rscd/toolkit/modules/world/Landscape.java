@@ -178,6 +178,19 @@ public final class Landscape {
       java.util.Arrays.sort(names);
       ByteArrayOutputStream bos = new ByteArrayOutputStream(1 << 22);
       java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(bos);
+      /*
+       * Say DEFLATED out loud, at the best level, and never leave it to the
+       * stream's defaults. The client downloads this archive and then holds
+       * every byte of it for the life of the process (client util/Assets), so
+       * its stored size is permanently resident in every player's and every
+       * bot's heap. A copy once shipped with all 1,764 entries STORED: 40.8MB
+       * where 891KB would do, on every launch, and nothing failed -- a stored
+       * zip is a valid zip -- so it went unnoticed for a long time. The
+       * sector data is tile records that deflate ~46x; there is no reason to
+       * ever write one uncompressed.
+       */
+      zip.setMethod(java.util.zip.ZipOutputStream.DEFLATED);
+      zip.setLevel(9);
       for (String name : names) {
          zip.putNextEntry(new ZipEntry(name));
          zip.write(sectors.get(name).pack());
