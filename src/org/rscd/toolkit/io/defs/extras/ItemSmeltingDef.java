@@ -7,7 +7,7 @@ package org.rscd.toolkit.io.defs.extras;
  */
 public class ItemSmeltingDef {
 
-   public int exp;
+   public double exp;
    public int barId;
    public int requiredLvl;
    public ReqOreDef[] reqOres;
